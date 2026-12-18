@@ -1,0 +1,11 @@
+# Supabase CLI ayarları (supabase link ile projenize bağlanır)
+project_id = "adnan-kiziltas"
+
+[functions.ikas-products]
+verify_jwt = true
+
+[functions.send-campaign]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true

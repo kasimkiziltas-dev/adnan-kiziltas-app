@@ -1,0 +1,11 @@
+node_modules/
+.env
+.env.local
+.env*.local
+.next/
+.expo/
+dist/
+web-build/
+*.tsbuildinfo
+.DS_Store
+supabase/.temp/
