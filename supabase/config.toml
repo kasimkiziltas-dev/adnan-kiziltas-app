@@ -1,5 +1,5 @@
 # Supabase CLI ayarları (supabase link ile projenize bağlanır)
-project_id = "adnan-kiziltas"
+project_id = "hubzzvlkjlovjnriggqd"
 
 [functions.ikas-products]
 verify_jwt = true

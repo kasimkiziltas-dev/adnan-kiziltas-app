@@ -39,7 +39,7 @@ create table public.profiles (
 );
 
 create or replace function public.touch_updated_at()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql set search_path = public as $$
 begin
   new.updated_at := now();
   return new;
@@ -151,7 +151,7 @@ create index consent_records_customer_idx on public.consent_records (customer_id
 -- Onay kayıtları silinemez ve değiştirilemez; geri alma yeni bir satırdır.
 -- Yalnızca İYS senkron zamanı sonradan yazılabilir.
 create or replace function public.consent_records_immutable()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql set search_path = public as $$
 begin
   if tg_op = 'DELETE' then
     raise exception 'Onay kayıtları silinemez';
