@@ -73,8 +73,7 @@ Yayın için Vercel önerilir (ortam değişkenlerini Vercel'e de girin).
 
 ## Henüz tamamlanmayanlar
 
-- **ikas alan adları doğrulanmalı:** `supabase/functions/ikas-products` içindeki GraphQL sorgusu ikas belgelerinden yazıldı; mağaza anahtarı gelince [ikas Playground](https://ikas.dev/playground) üzerinde doğrulanacak.
-- **ikas'ta kupon oluşturma:** `send-campaign` kodları üretip saklıyor; ikas'ta otomatik tanımlama, kupon mutation'ı doğrulanınca eklenecek.
+- **ikas bağlantısı:** Ürün sorgusu mağazanın gerçek verisiyle doğrulandı. Kampanya ve kupon oluşturma (`createCampaign`, `addCouponsToCampaign`) şemaya göre yazıldı ama gerçek mağazada henüz çalıştırılmadı; ilk kampanyada küçük bir test yapılmalı. Sunucu tarafı için ikas Private App anahtarları (`IKAS_CLIENT_ID`, `IKAS_CLIENT_SECRET`) gerekiyor.
 - **SMS ve İYS:** SMS sağlayıcısı (ör. Netgsm, İleti Merkezi) seçilince `sendSms` ve İYS'ye onay bildirimi eklenecek.
 - **Onay metinleri:** `supabase/seed.sql` içindeki metinler taslaktır; KVKK avukatınız onaylamalıdır.
 - Uygulama simgesi, açılış ekranı ve marka yazı tipleri.

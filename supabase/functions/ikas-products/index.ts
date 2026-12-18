@@ -1,38 +1,50 @@
 // Mobil uygulamanın mağaza ekranı için ikas ürünlerini getirir.
-// NOT: Alan adları ikas GraphQL Playground'da (https://ikas.dev/playground)
-// mağazanızın anahtarıyla doğrulanmalıdır; ikas şemasında farklıysa burada düzeltin.
+// Alan adları 18 Aralık 2026'da mağazanın ikas şemasından doğrulandı.
 import { corsHeaders, json } from '../_shared/cors.ts';
 import { ikasQuery } from '../_shared/ikas.ts';
 
 const STORE_URL = Deno.env.get('STORE_PUBLIC_URL') ?? 'https://adnankiziltas.com';
+// Ürün görselleri ikas CDN'inde mağaza kimliği altında durur (gizli bilgi değildir).
+const MERCHANT_ID = Deno.env.get('IKAS_MERCHANT_ID') ?? '2d10ffc8-c7a7-4ee3-9fa4-06a8cb44f458';
+
+type IkasVariant = {
+  id: string;
+  isActive: boolean;
+  prices: { sellPrice: number; discountPrice?: number | null; currency?: string | null }[];
+  images?: { imageId?: string | null; isMain: boolean; order: number }[] | null;
+  stocks?: { stockCount: number }[] | null;
+  variantValues?: { variantTypeName: string; variantValueName: string }[] | null;
+};
 
 type IkasProduct = {
   id: string;
   name: string;
-  metaData?: { slug?: string } | null;
-  variants: {
-    id: string;
-    prices?: { sellPrice?: number; currency?: string }[] | null;
-    images?: { imageId?: string; isMain?: boolean }[] | null;
-    stocks?: { stockCount?: number }[] | null;
-    variantValueIds?: { variantValueId: string }[] | null;
-  }[];
+  deleted: boolean;
+  categories?: { id: string; name: string }[] | null;
+  metaData?: { slug: string } | null;
+  salesChannels?: { status: 'VISIBLE' | 'HIDDEN' | 'PASSIVE' }[] | null;
+  variants: IkasVariant[];
 };
 
-const CATEGORIES_QUERY = `query { listCategory { id name } }`;
+const CATEGORIES_QUERY = `query listCategory { listCategory { id name } }`;
 
 const PRODUCTS_QUERY = `
-  query Products($categoryIds: CategoryFilterInput, $pagination: PaginationInput) {
+  query listProduct($categoryIds: CategoryFilterInput, $pagination: PaginationInput) {
     listProduct(categoryIds: $categoryIds, pagination: $pagination) {
       data {
         id
         name
+        deleted
+        categories { id name }
         metaData { slug }
+        salesChannels { status }
         variants {
           id
-          prices { sellPrice currency }
-          images { imageId isMain }
+          isActive
+          prices { sellPrice discountPrice currency }
+          images { imageId isMain order }
           stocks { stockCount }
+          variantValues { variantTypeName variantValueName }
         }
       }
     }
@@ -48,34 +60,47 @@ async function categoryIdFor(name: string) {
   return categoryCache.byName.get(name.toLocaleLowerCase('tr'));
 }
 
-function imageUrl(imageId?: string) {
-  return imageId ? `https://cdn.myikas.com/images/${imageId}/image_720.webp` : null;
+function imageUrl(imageId?: string | null) {
+  return imageId ? `https://cdn.myikas.com/images/${MERCHANT_ID}/${imageId}/image_720.webp` : null;
 }
+
+const isTestProduct = (p: IkasProduct) =>
+  /^deneme/i.test(p.name.trim()) || (p.categories ?? []).some((c) => /^deneme$/i.test(c.name.trim()));
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   try {
     const { category } = await req.json().catch(() => ({}));
     const categoryId = category ? await categoryIdFor(category) : undefined;
+    if (category && !categoryId) return json({ products: [] });
+
     const data = await ikasQuery<{ listProduct: { data: IkasProduct[] } }>(PRODUCTS_QUERY, {
       categoryIds: categoryId ? { in: [categoryId] } : undefined,
-      pagination: { limit: 50, page: 1 },
+      pagination: { limit: 100, page: 1 },
     });
 
     const products = data.listProduct.data
-      .filter((p) => !/^deneme/i.test(p.name.trim()))
+      .filter((p) => !p.deleted && !isTestProduct(p))
+      .filter((p) => (p.salesChannels ?? []).some((s) => s.status === 'VISIBLE'))
       .map((p) => {
-        const first = p.variants[0];
-        const price = first?.prices?.[0];
-        const image = p.variants.flatMap((v) => v.images ?? []).find((i) => i.isMain) ?? first?.images?.[0];
+        const variants = p.variants.filter((v) => v.isActive);
+        const price = variants[0]?.prices?.[0];
+        const images = variants.flatMap((v) => v.images ?? []).sort((a, b) => Number(b.isMain) - Number(a.isMain) || a.order - b.order);
+        const sizes = variants
+          .map((v) => ({
+            name: (v.variantValues ?? []).map((x) => x.variantValueName).join(' / '),
+            inStock: (v.stocks ?? []).reduce((n, s) => n + s.stockCount, 0) > 0,
+          }))
+          .filter((s) => s.name);
         return {
           id: p.id,
           name: p.name,
-          price: price?.sellPrice ?? null,
-          currency: price?.currency ?? 'TRY',
-          imageUrl: imageUrl(image?.imageId),
+          price: price ? (price.discountPrice ?? price.sellPrice) : null,
+          listPrice: price?.discountPrice ? price.sellPrice : null,
+          currency: price?.currency ?? 'TL',
+          imageUrl: imageUrl(images[0]?.imageId),
           url: p.metaData?.slug ? `${STORE_URL}/${p.metaData.slug}` : STORE_URL,
-          sizes: [],
+          sizes,
         };
       });
 

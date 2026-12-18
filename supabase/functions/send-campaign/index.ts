@@ -4,10 +4,11 @@
 // Akış:
 // 1. Panel, find_customers_for_size ile seçilen müşterileri campaign_recipients'a ekler.
 // 2. Bu fonksiyon her alıcıya tek kullanımlık kod üretir.
-// 3. Kodlar ikas'ta indirim olarak tanımlanır (createIkasCoupon, aşağıda).
+// 3. ikas'ta yüzde indirimli bir kampanya açılır, kodlar tek kullanımlık kupon olarak eklenir.
 // 4. Push bildirimleri Expo Push API ile gönderilir.
 // 5. SMS kanalı seçildiyse SMS sağlayıcısına gönderilir (sendSms, aşağıda).
 import { corsHeaders, json } from '../_shared/cors.ts';
+import { ikasQuery } from '../_shared/ikas.ts';
 import { adminClient, userClient } from '../_shared/supabase.ts';
 
 function couponCode() {
@@ -16,14 +17,51 @@ function couponCode() {
   return 'AK-' + Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
 }
 
+const CREATE_CAMPAIGN = `
+  mutation createCampaign($input: CreateCampaignInput!) {
+    createCampaign(input: $input) { id }
+  }`;
+
+const ADD_COUPONS = `
+  mutation addCouponsToCampaign($input: AddCouponsToCampaignInput!) {
+    addCouponsToCampaign(input: $input) { code }
+  }`;
+
 /**
- * ikas'ta tek kullanımlık indirim kodu oluşturur.
- * TODO: ikas GraphQL Playground'da kampanya/kupon mutation'ının adı ve alanları
- * doğrulandıktan sonra doldurulacak (write_campaigns yetkisi gerekir).
- * Şimdilik null döner; kodlar veritabanında tutulur ve mağazada elle tanımlanabilir.
+ * ikas'ta yüzde indirimli, kuponlu bir kampanya açar. Alan adları mağazanın
+ * ikas şemasından doğrulandı (18 Aralık 2026).
  */
-async function createIkasCoupon(_code: string, _discountPercent: number, _validUntil: string | null): Promise<string | null> {
-  return null;
+async function createIkasCampaign(title: string, discountPercent: number, validUntil: string | null): Promise<string> {
+  const data = await ikasQuery<{ createCampaign: { id: string } }>(CREATE_CAMPAIGN, {
+    input: {
+      title: `Uygulama: ${title}`,
+      type: 'RATIO',
+      applicablePrice: 'SELL_PRICE',
+      canCombineWithOtherCampaigns: false,
+      hasCoupon: true,
+      fixedDiscount: { amount: discountPercent },
+      dateRange: validUntil ? { start: Date.now(), end: new Date(`${validUntil}T23:59:59+03:00`).getTime() } : { start: Date.now() },
+      usageLimitPerCustomer: 1,
+    },
+  });
+  return data.createCampaign.id;
+}
+
+/** Kişiye özel kodları ikas kampanyasına tek kullanımlık kupon olarak ekler. */
+async function addIkasCoupons(ikasCampaignId: string, codes: string[]) {
+  for (let i = 0; i < codes.length; i += 100) {
+    await ikasQuery(ADD_COUPONS, {
+      input: {
+        campaignId: ikasCampaignId,
+        coupons: codes.slice(i, i + 100).map((code) => ({
+          code,
+          canCombineWithOtherCampaigns: false,
+          usageLimit: 1,
+          usageLimitPerCustomer: 1,
+        })),
+      },
+    });
+  }
 }
 
 /** TODO: SMS sağlayıcısı (ör. Netgsm, İleti Merkezi) seçilince doldurulacak. */
@@ -53,14 +91,30 @@ Deno.serve(async (req) => {
   let smsSent = 0;
   const messages: { to: string; title: string; body: string; data: Record<string, unknown> }[] = [];
 
-  for (const r of recipients ?? []) {
-    let code = r.coupon_code as string | null;
-    if (!code && campaign.discount_percent) {
-      code = couponCode();
-      const ikasId = await createIkasCoupon(code, Number(campaign.discount_percent), campaign.valid_until);
-      await db.from('campaign_recipients').update({ coupon_code: code, ikas_coupon_id: ikasId })
+  // 1. Kodu olmayan alıcılara kod üret, ikas'a kupon olarak ekle
+  const needCodes = (recipients ?? []).filter((r) => !r.coupon_code);
+  if (needCodes.length && campaign.discount_percent) {
+   try {
+    let ikasCampaignId = campaign.ikas_campaign_id as string | null;
+    if (!ikasCampaignId) {
+      ikasCampaignId = await createIkasCampaign(campaign.title, Number(campaign.discount_percent), campaign.valid_until);
+      await db.from('campaigns').update({ ikas_campaign_id: ikasCampaignId }).eq('id', campaignId);
+    }
+    const codes = needCodes.map(() => couponCode());
+    await addIkasCoupons(ikasCampaignId, codes);
+    for (const [i, r] of needCodes.entries()) {
+      r.coupon_code = codes[i];
+      await db.from('campaign_recipients').update({ coupon_code: codes[i], ikas_coupon_id: ikasCampaignId })
         .eq('campaign_id', campaignId).eq('customer_id', r.customer_id);
     }
+   } catch (e) {
+    return json({ error: `ikas kuponları oluşturulamadı: ${e instanceof Error ? e.message : e}` }, 502);
+   }
+  }
+
+  // 2. Bildirim ve SMS
+  for (const r of recipients ?? []) {
+    const code = r.coupon_code as string | null;
     const text = String(campaign.message).replaceAll('{kod}', code ?? '');
 
     if (campaign.channels.includes('push') && !r.push_sent_at) {

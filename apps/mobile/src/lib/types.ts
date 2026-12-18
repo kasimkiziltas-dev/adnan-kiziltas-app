@@ -51,6 +51,8 @@ export type Product = {
   id: string;
   name: string;
   price: number | null;
+  /** İndirimdeyse üstü çizili eski fiyat */
+  listPrice?: number | null;
   currency: string;
   imageUrl: string | null;
   url: string | null;

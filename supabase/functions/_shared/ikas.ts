@@ -3,7 +3,7 @@
 // sunucu ortam değişkenlerinde durur: IKAS_STORE_NAME, IKAS_CLIENT_ID, IKAS_CLIENT_SECRET.
 // Belgeler: https://ikas.dev/docs/api/getting-started/authentication
 
-const GRAPHQL_URL = 'https://api.myikas.com/api/v1/admin/graphql';
+const GRAPHQL_URL = Deno.env.get('IKAS_GRAPHQL_URL') ?? 'https://api.myikas.com/api/v1/admin/graphql';
 
 let cached: { token: string; expiresAt: number } | null = null;
 
