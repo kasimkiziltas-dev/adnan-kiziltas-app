@@ -1,5 +1,5 @@
 // Mobil uygulamanın mağaza ekranı için ikas ürünlerini getirir.
-// Alan adları 18 Aralık 2026'da mağazanın ikas şemasından doğrulandı.
+// Alan adları ikas Admin API v1 şemasına göre (19 Aralık 2026'da canlıda denendi).
 import { corsHeaders, json } from '../_shared/cors.ts';
 import { ikasQuery } from '../_shared/ikas.ts';
 
@@ -13,7 +13,7 @@ type IkasVariant = {
   prices: { sellPrice: number; discountPrice?: number | null; currency?: string | null }[];
   images?: { imageId?: string | null; isMain: boolean; order: number }[] | null;
   stocks?: { stockCount: number }[] | null;
-  variantValues?: { variantTypeName: string; variantValueName: string }[] | null;
+  variantValueIds?: { variantTypeId: string; variantValueId: string }[] | null;
 };
 
 type IkasProduct = {
@@ -27,6 +27,17 @@ type IkasProduct = {
 };
 
 const CATEGORIES_QUERY = `query listCategory { listCategory { id name } }`;
+const VARIANT_TYPES_QUERY = `query listVariantType { listVariantType { id name values { id name } } }`;
+
+let valueNameCache: { at: number; byId: Map<string, string> } | null = null;
+
+async function variantValueNames() {
+  if (!valueNameCache || Date.now() - valueNameCache.at > 10 * 60_000) {
+    const data = await ikasQuery<{ listVariantType: { id: string; name: string; values: { id: string; name: string }[] }[] }>(VARIANT_TYPES_QUERY);
+    valueNameCache = { at: Date.now(), byId: new Map(data.listVariantType.flatMap((t) => t.values.map((v) => [v.id, v.name] as [string, string]))) };
+  }
+  return valueNameCache.byId;
+}
 
 const PRODUCTS_QUERY = `
   query listProduct($categoryIds: CategoryFilterInput, $pagination: PaginationInput) {
@@ -44,7 +55,7 @@ const PRODUCTS_QUERY = `
           prices { sellPrice discountPrice currency }
           images { imageId isMain order }
           stocks { stockCount }
-          variantValues { variantTypeName variantValueName }
+          variantValueIds { variantTypeId variantValueId }
         }
       }
     }
@@ -79,6 +90,7 @@ Deno.serve(async (req) => {
       pagination: { limit: 100, page: 1 },
     });
 
+    const valueNames = await variantValueNames();
     const products = data.listProduct.data
       .filter((p) => !p.deleted && !isTestProduct(p))
       .filter((p) => (p.salesChannels ?? []).some((s) => s.status === 'VISIBLE'))
@@ -88,7 +100,7 @@ Deno.serve(async (req) => {
         const images = variants.flatMap((v) => v.images ?? []).sort((a, b) => Number(b.isMain) - Number(a.isMain) || a.order - b.order);
         const sizes = variants
           .map((v) => ({
-            name: (v.variantValues ?? []).map((x) => x.variantValueName).join(' / '),
+            name: (v.variantValueIds ?? []).map((x) => valueNames.get(x.variantValueId)).filter(Boolean).join(' / '),
             inStock: (v.stocks ?? []).reduce((n, s) => n + s.stockCount, 0) > 0,
           }))
           .filter((s) => s.name);
