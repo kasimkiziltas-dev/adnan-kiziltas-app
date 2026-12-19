@@ -29,6 +29,7 @@ type AuthState = {
   signInWithGoogle: () => Promise<void>;
   sendPhoneCode: (phone: string) => Promise<void>;
   verifyPhoneCode: (phone: string, code: string) => Promise<void>;
+  signInWithEmail: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -109,6 +110,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
   }, []);
 
+  // Mağazanın açtığı test ve App Store inceleme hesapları için (Supabase panelinden oluşturulur).
+  const signInWithEmail = useCallback(async (email: string, password: string) => {
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) throw error;
+  }, []);
+
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
   }, []);
@@ -125,9 +132,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signInWithGoogle,
       sendPhoneCode,
       verifyPhoneCode,
+      signInWithEmail,
       signOut,
     }),
-    [loading, session, profile, consents, refresh, signInWithApple, signInWithGoogle, sendPhoneCode, verifyPhoneCode, signOut],
+    [loading, session, profile, consents, refresh, signInWithApple, signInWithGoogle, sendPhoneCode, verifyPhoneCode, signInWithEmail, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

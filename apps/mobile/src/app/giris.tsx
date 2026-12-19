@@ -1,6 +1,6 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Field, Muted, Title } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -12,7 +12,10 @@ function normalizePhone(input: string) {
 }
 
 export default function SignIn() {
-  const { signInWithApple, signInWithGoogle, sendPhoneCode, verifyPhoneCode } = useAuth();
+  const { signInWithApple, signInWithGoogle, sendPhoneCode, verifyPhoneCode, signInWithEmail } = useAuth();
+  const [showEmail, setShowEmail] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [codeSent, setCodeSent] = useState(false);
@@ -97,6 +100,23 @@ export default function SignIn() {
               }
             />
           )}
+
+          <Pressable onPress={() => setShowEmail((v) => !v)} hitSlop={8} style={{ alignSelf: 'center', marginTop: 8 }}>
+            <Text style={styles.link}>{showEmail ? 'Kapat' : 'E-posta ve şifreyle giriş'}</Text>
+          </Pressable>
+          {showEmail ? (
+            <View style={{ gap: 12 }}>
+              <Field label="E-posta" keyboardType="email-address" autoCapitalize="none" autoComplete="email" value={email} onChangeText={setEmail} />
+              <Field label="Şifre" secureTextEntry autoComplete="password" value={password} onChangeText={setPassword} />
+              <Button
+                label="Giriş yap"
+                variant="secondary"
+                loading={busy === 'email'}
+                disabled={!email.includes('@') || password.length < 6}
+                onPress={() => run('email', () => signInWithEmail(email, password))}
+              />
+            </View>
+          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -110,4 +130,5 @@ const styles = StyleSheet.create({
   divider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 4 },
   line: { flex: 1, height: 1, backgroundColor: colors.line },
   or: { fontSize: 12, color: colors.muted },
+  link: { fontSize: 13, color: colors.muted, textDecorationLine: 'underline' },
 });

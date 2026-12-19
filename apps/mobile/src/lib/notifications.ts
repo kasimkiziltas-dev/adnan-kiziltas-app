@@ -33,7 +33,14 @@ export async function registerForPush(userId: string): Promise<string | null> {
   if (status !== 'granted') return null;
 
   const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
-  const token = (await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined)).data;
+  let token: string;
+  try {
+    token = (await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined)).data;
+  } catch (e) {
+    // Bildirim anahtarları (Android için Firebase, iOS için Apple) henüz ayarlanmadıysa uygulama çalışmaya devam eder.
+    console.warn('Bildirim anahtarı alınamadı', e);
+    return null;
+  }
 
   await supabase.from('push_tokens').upsert(
     { customer_id: userId, token, platform: Platform.OS === 'ios' ? 'ios' : 'android' },
