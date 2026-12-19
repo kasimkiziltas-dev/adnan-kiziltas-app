@@ -2,9 +2,14 @@ import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
+// Proje adresi ve yayımlanabilir anahtar gizli değildir (tarayıcıya zaten gider).
+// Ortam değişkeni verilmezse bu varsayılanlar kullanılır.
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://hubzzvlkjlovjnriggqd.supabase.co';
+const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_Vx9GYX2aXJfYNDfixyHDTA_MwFw2V5W';
+
 export async function supabaseServer() {
   const cookieStore = await cookies();
-  return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+  return createServerClient(SUPABASE_URL, SUPABASE_KEY, {
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (list) => {
