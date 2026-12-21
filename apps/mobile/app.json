@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Adnan Kızıltaş",
-    "slug": "adnan-kiziltas",
+    "slug": "adnankzlts",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -41,6 +41,11 @@
     ],
     "experiments": {
       "typedRoutes": false
+    },
+    "extra": {
+      "eas": {
+        "projectId": "f96047b3-0c3f-4557-88bd-64415c57e7e7"
+      }
     }
   }
 }
