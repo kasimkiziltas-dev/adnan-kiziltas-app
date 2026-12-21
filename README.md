@@ -77,3 +77,7 @@ Yayın için Vercel önerilir (ortam değişkenlerini Vercel'e de girin).
 - **SMS ve İYS:** SMS sağlayıcısı (ör. Netgsm, İleti Merkezi) seçilince `sendSms` ve İYS'ye onay bildirimi eklenecek.
 - **Onay metinleri:** `supabase/seed.sql` içindeki metinler taslaktır; KVKK avukatınız onaylamalıdır.
 - Uygulama simgesi, açılış ekranı ve marka yazı tipleri.
+
+## Telefona deneme sürümü
+
+`main` dalına her gönderimde Expo, `apps/mobile/.eas/workflows/build.yml` ile Android deneme sürümünü (APK) derler. Derlemeler expo.dev'de `adnankzlts` projesinin Workflows bölümünde görünür. Uygulamaya Supabase'de açılan bir hesapla "E-posta ve şifreyle giriş" üzerinden girilebilir.
