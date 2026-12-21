@@ -80,4 +80,4 @@ Yayın için Vercel önerilir (ortam değişkenlerini Vercel'e de girin).
 
 ## Telefona deneme sürümü
 
-`main` dalına her gönderimde Expo, `apps/mobile/.eas/workflows/build.yml` ile Android deneme sürümünü (APK) derler. Derlemeler expo.dev'de `adnankzlts` projesinin Workflows bölümünde görünür. Uygulamaya Supabase'de açılan bir hesapla "E-posta ve şifreyle giriş" üzerinden girilebilir.
+`main` dalına her gönderimde Expo, `apps/mobile/.eas/workflows/build.yml` ile Android deneme sürümünü (APK) derler. Derlemeler expo.dev'de `adnan-kiziltas-app` projesinin Workflows bölümünde görünür. Uygulamaya Supabase'de açılan bir hesapla "E-posta ve şifreyle giriş" üzerinden girilebilir.
