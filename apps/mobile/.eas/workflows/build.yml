@@ -1,0 +1,16 @@
+# main dalına her gönderimde Android deneme sürümünü (APK) derler.
+# iOS, Apple Developer hesabı bağlanınca eklenecek.
+name: Android deneme sürümü
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build_android:
+    name: Android APK
+    type: build
+    params:
+      platform: android
+      profile: preview
