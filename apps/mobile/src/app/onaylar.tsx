@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, Checkbox, Field, Muted, Title } from '@/components/ui';
@@ -20,13 +20,23 @@ export default function Consents() {
   const [arama, setArama] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  // Profil ekran açıldıktan sonra yüklenirse, boş alanları doldur
+  useEffect(() => {
+    if (profile?.full_name) setFullName((v) => v || profile.full_name || '');
+    if (profile?.instagram_handle) setInstagram((v) => v || profile.instagram_handle || '');
+  }, [profile]);
+
   async function save() {
     if (!session) return;
     try {
       setSaving(true);
       await supabase
         .from('profiles')
-        .update({ full_name: fullName.trim() || null, instagram_handle: instagram.replace('@', '').trim() || null })
+        .update({
+          // Boş bırakılırsa Google/Apple'dan gelen ad silinmesin
+          ...(fullName.trim() ? { full_name: fullName.trim() } : {}),
+          instagram_handle: instagram.replace('@', '').trim() || null,
+        })
         .eq('id', session.user.id);
       await recordConsents(session.user.id, {
         aydinlatma,
